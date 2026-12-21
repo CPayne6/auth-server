@@ -1,0 +1,84 @@
+name: Payne0 private container rehearsal
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/payne0.yml
+      - payne0/**
+      - docs/PAYNE0.md
+
+permissions:
+  contents: read
+
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSE_PROJECT_NAME: payne0-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Provision disposable container settings and database roles
+        run: |
+          fixture="$RUNNER_TEMP/payne0-rehearsal"
+          install -d -m 700 "$fixture"
+          node payne0/container-test/prepare.mjs "$fixture"
+          sudo chown 1000:1000 "$fixture/config.json" "$fixture/jwks.json" "$fixture/public-access.json"
+          compose=(docker compose --env-file "$fixture/compose.env" -f payne0/compose.yaml -f payne0/container-test/compose.yaml)
+
+          if ! "${compose[@]}" build payne0 >"$fixture/build.log" 2>&1; then
+            echo 'FAIL: Payne0 image build'
+            exit 1
+          fi
+          if ! "${compose[@]}" up -d --wait --wait-timeout 90 db >"$fixture/database.log" 2>&1; then
+            echo 'FAIL: Disposable PostgreSQL startup'
+            exit 1
+          fi
+          if ! "${compose[@]}" exec -T db psql -X -U postgres -d payne0 -v ON_ERROR_STOP=1 \
+            <"$fixture/provision.sql" >"$fixture/provision.log" 2>&1; then
+            echo 'FAIL: Disposable users could not be provisioned'
+            exit 1
+          fi
+          if ! "${compose[@]}" run --rm --no-deps migrate >"$fixture/migration.log" 2>&1; then
+            echo 'FAIL: Disposable schema migration'
+            exit 1
+          fi
+          if ! "${compose[@]}" exec -T db psql -X -U postgres -d payne0 -v ON_ERROR_STOP=1 \
+            <"$fixture/grants.sql" >"$fixture/grants.log" 2>&1; then
+            echo 'FAIL: Disposable runtime grants'
+            exit 1
+          fi
+      - name: Start the non-root loopback-only runtime
+        run: |
+          fixture="$RUNNER_TEMP/payne0-rehearsal"
+          compose=(docker compose --env-file "$fixture/compose.env" -f payne0/compose.yaml -f payne0/container-test/compose.yaml)
+          if ! "${compose[@]}" up -d --wait --wait-timeout 90 payne0 >"$fixture/start.log" 2>&1; then
+            echo 'FAIL: Payne0 container did not become healthy'
+            "${compose[@]}" ps --all --format '{{.Service}} {{.State}} {{.Health}}' 2>/dev/null || true
+            exit 1
+          fi
+          app=$("${compose[@]}" ps -q payne0)
+          db=$("${compose[@]}" ps -q db)
+          test "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$app")" = '{"3213/tcp":[{"HostIp":"127.0.0.1","HostPort":"3213"}]}'
+          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$db")" = 0
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$app")" = true
+          "${compose[@]}" exec -T payne0 node --input-type=module <payne0/container-test/privileges.mjs
+      - name: Verify discovery, public signing keys and the installed owner dashboard
+        run: node payne0/container-test/smoke.mjs "$RUNNER_TEMP/payne0-rehearsal"
+      - name: Remove the disposable containers and database storage
+        if: always()
+        run: |
+          fixture="$RUNNER_TEMP/payne0-rehearsal"
+          if [ -f "$fixture/compose.env" ]; then
+            docker compose --env-file "$fixture/compose.env" -f payne0/compose.yaml -f payne0/container-test/compose.yaml \
+              down --volumes --remove-orphans >/dev/null 2>&1
+          fi

@@ -1,0 +1,45 @@
+services:
+  payne0:
+    image: payne0-local:latest
+    pull_policy: never
+    build: .
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PAYNE0_HOST: "0.0.0.0"
+      PAYNE0_PORT: "3213"
+      PAYNE0_CONFIG_FILE: /run/payne0/config.json
+      PAYNE0_DATABASE_URL: ${PAYNE0_DATABASE_URL:?Set the restricted runtime database URL}
+      PAYNE0_CF_ACCESS_TEAM: ${PAYNE0_CF_ACCESS_TEAM:?Set the trusted Access team}
+      PAYNE0_CF_ACCESS_AUD: ${PAYNE0_CF_ACCESS_AUD:?Set the issuer Access audience}
+      PAYNE0_OWNER_EMAIL: ${PAYNE0_OWNER_EMAIL:?Set the allowed owner}
+    ports:
+      - "127.0.0.1:${PAYNE0_LOOPBACK_PORT:-3213}:3213"
+    volumes:
+      - type: bind
+        source: ${PAYNE0_CONFIG_PATH:?Set the absolute private config file path}
+        target: /run/payne0/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PAYNE0_JWKS_PATH:?Set the absolute private signing JWKS file path}
+        target: /run/payne0/jwks.json
+        read_only: true
+        bind:
+          create_host_path: false
+  migrate:
+    image: payne0-local:latest
+    pull_policy: never
+    profiles: [migration]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PAYNE0_MIGRATION_URL: ${PAYNE0_MIGRATION_URL:-}
+    healthcheck:
+      disable: true
+    command: ["node", "container-runtime.mjs", "migrate"]
