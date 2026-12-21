@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Apps · Payne0</title>
+  <link rel="stylesheet" href="./dashboard.css">
+  <script type="module" src="./dashboard.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Payne0">
+      <a class="brand" href="#apps" aria-label="Payne0 apps">Payne0</a>
+      <nav class="navigation" aria-label="Administration">
+        <a class="nav-item" href="#apps" data-page="apps" aria-current="page">Apps</a>
+        <a class="nav-item" href="#permissions" data-page="permissions">API permissions</a>
+        <a class="nav-item" href="#roles" data-page="roles">Roles</a>
+      </nav>
+    </aside>
+    <div class="workspace-shell">
+      <main id="workspace" tabindex="-1" aria-labelledby="page-title">
+        <div class="page-header">
+          <h1 id="page-title">Apps</h1>
+          <div class="page-actions">
+            <button class="button secondary" id="refresh" type="button">Refresh</button>
+            <button class="button primary" id="create" type="button" disabled><span id="create-label">New app</span></button>
+          </div>
+        </div>
+        <div class="scope" id="scope" hidden>
+          <label for="app-scope">Application</label>
+          <select id="app-scope"></select>
+        </div>
+        <section class="directory" id="directory" aria-busy="true" aria-label="Application directory">
+          <div id="entries"></div>
+          <div class="state" id="state" role="status" aria-live="polite">
+            <p class="state-title" id="state-title">Loading apps…</p>
+            <p id="state-detail" hidden></p>
+            <button type="button" class="button secondary" id="retry" hidden>Try again</button>
+          </div>
+        </section>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title" aria-describedby="editor-description">
+    <form id="editor-form">
+      <div class="editor-header">
+        <h2 id="editor-title"></h2>
+        <p id="editor-description"></p>
+      </div>
+      <div class="editor-fields" id="editor-fields"></div>
+      <p id="editor-error" class="form-error" role="alert" hidden></p>
+      <div class="editor-actions">
+        <button type="button" class="button secondary" id="editor-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="editor-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
