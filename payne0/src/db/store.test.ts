@@ -20,7 +20,7 @@ test('registry persists across pool restart and rejects duplicate and cross-app 
 
     await Promise.all([migrate(migrationPool), migrate(migrationPool)]);
     const installed = await migrationPool.query('SELECT count(*)::int AS count FROM payne0.schema_migrations');
-    assert.equal(installed.rows[0].count, 1);
+    assert.equal(installed.rows[0].count, 2);
 
     await migrationPool.query('CREATE ROLE payne0_registry_fixture NOLOGIN');
     await migrationPool.query('GRANT USAGE ON SCHEMA payne0 TO payne0_registry_fixture');

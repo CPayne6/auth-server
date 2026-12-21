@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { Pool } from 'pg';
 import { transaction } from './transaction.js';
 
-const migrations = ['0001_registry.sql'] as const;
+const migrations = ['0001_registry.sql', '0002_oidc.sql'] as const;
 
 /** Run with the migration role. The application store does not require DDL privileges. */
 export async function migrate(pool: Pool): Promise<void> {

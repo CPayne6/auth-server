@@ -1,0 +1,46 @@
+name: Payne0 issuer
+
+on:
+  pull_request:
+    paths:
+      - 'payne0/**'
+      - 'payne0/migrations/**'
+      - '.github/workflows/payne0-issuer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  issuer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: local-pg-fixture
+          POSTGRES_DB: payne0_issuer_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U fixture -d payne0_issuer_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test owner authentication and OIDC against disposable PostgreSQL
+        working-directory: payne0
+        env:
+          PAYNE0_ISSUER_TEST_DATABASE_URL: postgres://fixture:local-pg-fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/payne0_issuer_test
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          node --test dist/identity/index.test.js dist/issuer.test.js

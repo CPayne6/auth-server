@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+*.pem
+*.jwk
+*.jwks
+*.key
+*.private.json
+config.json
+jwks.json
