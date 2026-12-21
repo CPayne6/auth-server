@@ -7,10 +7,10 @@ RS256 signatures on both the ID token and the API access token.
 
 ## Integrate an app
 
-Register one client ID, an exact callback URL, and a unique HTTPS API audience in
-Payne0 for each app. Use separate client instances for registrations that share an
-issuer. Callbacks support HTTPS and HTTP on explicit localhost IPs (`127.0.0.1` or
-`[::1]`) for loopback consumers. Use a callback path without a query or fragment.
+Register one client ID, an exact HTTPS callback URL, and a unique HTTPS API
+audience in Payne0 for each app. The issuer's admin API and dashboard require HTTPS
+callbacks. Use a callback path without a query or fragment, and use a separate
+SDK instance for each registration that shares the issuer.
 
 Build the package with `npm ci --ignore-scripts && npm run build` in this directory.
 Import the built SDK into the app backend.
@@ -62,7 +62,8 @@ Payne0 has neither client secrets nor refresh tokens.
 
 ## Test against the issuer
 
-`npm test` builds the SDK and runs tests. To include the two-app integration test,
+`npm test` builds the SDK and runs tests. CI runs the two-app integration test
+when the SDK or issuer changes. To run it locally,
 build the sibling `payne0/` service and set `PAYNE0_CLIENT_TEST_DATABASE_URL` to an
 empty, disposable `payne0_client_test` database on `127.0.0.1`. The test uses
 ephemeral signing material, local HTTP and a simulated Access owner. It does not
