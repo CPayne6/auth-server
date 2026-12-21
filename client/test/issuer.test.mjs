@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { decodeJwt } from 'jose';
 import { createPayne0Client } from '../dist/index.js';
 
 const issuer = 'https://login.example.invalid';
@@ -70,13 +71,16 @@ test('SDK exchanges authorizations across two app registrations in the actual Pa
   const fetchReal = globalThis.fetch;
   let exchanges = 0;
   let corruptIdToken = false;
+  let lastIdToken;
   globalThis.fetch = async (input, init) => {
     const target = new URL(input instanceof Request ? input.url : input);
     assert.equal(target.origin, issuer);
     if (target.pathname === '/token') exchanges++;
     const response = await fetchReal(local + target.pathname + target.search, init);
-    if (target.pathname !== '/token' || !corruptIdToken) return response;
-    const body = await response.json();
+    if (target.pathname !== '/token' || !response.ok) return response;
+    const body = await response.clone().json();
+    lastIdToken = body.id_token;
+    if (!corruptIdToken) return response;
     const parts = body.id_token.split('.');
     parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);
     body.id_token = parts.join('.');
@@ -118,6 +122,12 @@ test('SDK exchanges authorizations across two app registrations in the actual Pa
   const firstCallback = await authorize(start);
   assert.ok(firstCallback?.searchParams.has('code'));
   await assert.rejects(firstClient.complete(otherSession, firstCallback), rejection);
+  const wrongPath = new URL(firstCallback);
+  wrongPath.pathname += '/wrong';
+  await assert.rejects(firstClient.complete(session, wrongPath), rejection);
+  const wrongOrigin = new URL(firstCallback);
+  wrongOrigin.hostname = 'wrong.example.invalid';
+  await assert.rejects(firstClient.complete(session, wrongOrigin), rejection);
   const transplanted = new URL(second.redirectUri);
   transplanted.search = firstCallback.search;
   await assert.rejects(secondClient.complete(session, transplanted), rejection);
@@ -131,7 +141,13 @@ test('SDK exchanges authorizations across two app registrations in the actual Pa
   assert.equal(succeeded.length, 1);
   const login = succeeded[0].value;
   assert.equal(login.subject, owner.subject);
-  assert.ok(login.expiresAt <= owner.expiresAt);
+  const access = await firstClient.verifyAccessToken(login.accessToken);
+  const id = decodeJwt(lastIdToken);
+  for (const expiry of [id.exp, access.expiresAt]) {
+    assert.ok(expiry > Math.floor(Date.now() / 1000));
+    assert.ok(expiry <= owner.expiresAt);
+  }
+  assert.equal(login.expiresAt, Math.min(id.exp, access.expiresAt));
   assert.deepEqual(login.scopes, ['app.read']);
   await assert.rejects(secondClient.verifyAccessToken(login.accessToken), tokenRejection);
 
@@ -163,7 +179,10 @@ test('SDK exchanges authorizations across two app registrations in the actual Pa
 
   const loginOnly = await createPayne0Client({ ...first, scopes: [], transactions });
   const loginOnlyCallback = await authorize(await loginOnly.begin(session));
-  assert.equal((await loginOnly.complete(session, loginOnlyCallback)).subject, owner.subject);
+  const loginWithoutScope = await loginOnly.complete(session, loginOnlyCallback);
+  assert.equal(loginWithoutScope.subject, owner.subject);
+  assert.deepEqual((await loginOnly.verifyAccessToken(loginWithoutScope.accessToken)).scopes, []);
+  await assert.rejects(firstClient.verifyAccessToken(loginWithoutScope.accessToken), tokenRejection);
 
   const wrongNonce = await authorize(await firstClient.begin(session));
   for (const transaction of entries.values()) transaction.nonce = randomBytes(32).toString('base64url');
