@@ -51,6 +51,10 @@ test('creates and edits applications, app-scoped permissions and roles in the br
   await page.getByRole('button', { name: 'Create app' }).click();
   assert.equal(state.writes.length, 0);
   await page.getByLabel('Allowed callback URLs').fill('https://test.example.invalid/callback\nhttps://test.example.invalid/finish');
+  await page.getByLabel('API audience').fill('https://Test.example.invalid/api');
+  await page.getByRole('button', { name: 'Create app' }).click();
+  assert.equal(state.writes.length, 0);
+  await page.getByLabel('API audience').fill('https://test.example.invalid/api');
   await page.getByRole('button', { name: 'Create app' }).click();
   await page.getByRole('button', { name: 'Edit Test Workspace' }).waitFor();
   assert.deepEqual(state.writes[0].input, {

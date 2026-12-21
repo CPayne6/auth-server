@@ -320,7 +320,8 @@ function validate(input, accepted, message) {
 function httpsUrl(raw, { audience = false } = {}) {
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' && !url.username && !url.password && !url.hash && (!audience || !url.search);
+    return url.protocol === 'https:' && !url.username && !url.password && !/[#*]/.test(raw) &&
+      (!audience || !raw.includes('?')) && (raw === url.href || raw === url.origin);
   } catch { return false; }
 }
 
@@ -340,8 +341,8 @@ function editorPayload({ page, item }) {
   const resource = String(form.get('resource')).trim();
   if (!validate($('field-clientId'), !!clientId, 'Enter a client ID.') ||
       !validate($('field-redirectUris'), redirectUris.length > 0 && new Set(redirectUris).size === redirectUris.length &&
-        redirectUris.every(url => httpsUrl(url)), 'Enter unique HTTPS callback URLs without fragments or credentials.') ||
-      (!item && !validate($('field-resource'), httpsUrl(resource, { audience: true }), 'Enter an HTTPS API audience without a query or fragment.'))) return null;
+        redirectUris.every(url => httpsUrl(url)), 'Enter unique canonical HTTPS callback URLs without wildcards, fragments or credentials.') ||
+      (!item && !validate($('field-resource'), httpsUrl(resource, { audience: true }), 'Enter a canonical HTTPS API audience without wildcards, a query or a fragment.'))) return null;
   return { name, redirectUris, ...(item ? {} : { clientId, resource }) };
 }
 
