@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: payne0
+      POSTGRES_PASSWORD_FILE: /run/payne0-test/database-password
+    volumes:
+      - type: bind
+        source: ${PAYNE0_TEST_DIR:?Set the disposable test directory}/database-password
+        target: /run/payne0-test/database-password
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "payne0"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  payne0:
+    command: ["node", "--import", "/run/payne0-test/access-preload.mjs", "container-runtime.mjs"]
+    volumes:
+      - type: bind
+        source: ./container-test/access-preload.mjs
+        target: /run/payne0-test/access-preload.mjs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PAYNE0_TEST_DIR:?Set the disposable test directory}/public-access.json
+        target: /run/payne0-test/public-access.json
+        read_only: true
+        bind:
+          create_host_path: false
