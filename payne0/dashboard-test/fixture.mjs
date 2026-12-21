@@ -84,6 +84,10 @@ export async function dashboardFixture(options = {}) {
         return;
       }
       if (request.method === 'PATCH' && recordId) {
+        if (collection === 'apps' && (Object.hasOwn(input, 'clientId') || Object.hasOwn(input, 'resource'))) {
+          json(response, 400, { error: 'invalid_request' });
+          return;
+        }
         const item = entries.find(entry => entry.id === recordId && inScope(entry));
         if (!item) { json(response, 404, { error: 'not_found' }); return; }
         Object.assign(item, input);

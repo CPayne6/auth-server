@@ -59,10 +59,13 @@ test('creates and edits applications, app-scoped permissions and roles in the br
   });
   await page.getByRole('button', { name: 'Edit Test Workspace' }).click();
   assert.equal(await page.getByLabel('Client ID').getAttribute('readonly'), '');
-  await page.getByLabel('API audience').fill('https://test.example.invalid/new-api');
+  assert.equal(await page.getByLabel('API audience').getAttribute('readonly'), '');
+  await page.getByLabel('Allowed callback URLs').fill('https://test.example.invalid/new-callback');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.getByRole('cell', { name: 'https://test.example.invalid/new-api' }).waitFor();
+  await page.getByRole('cell', { name: 'https://test.example.invalid/new-callback' }).waitFor();
   assert.equal(Object.hasOwn(state.writes[1].input, 'clientId'), false);
+  assert.equal(Object.hasOwn(state.writes[1].input, 'resource'), false);
+  assert.equal(state.apps[1].resource, 'https://test.example.invalid/api');
 
   await page.getByRole('button', { name: 'Manage Fleet Zero' }).click();
   await page.getByRole('cell', { name: 'fleet.read', exact: true }).waitFor();

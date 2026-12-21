@@ -301,7 +301,8 @@ function openEditor(item, opener) {
       required: true, multiline: true, maxLength: 4000, hint: 'Enter each exact HTTPS callback URL on its own line.',
     });
     field(fields, 'resource', 'API audience', item?.resource, {
-      required: true, type: 'url', maxLength: 512, hint: 'Enter the HTTPS resource identifier.',
+      required: true, readOnly: !!item, type: 'url', maxLength: 512,
+      hint: item ? 'The API audience stays the same when you edit an app.' : 'Enter the HTTPS resource identifier.',
     });
   } else if (page === 'roles') permissionField(fields, item?.permissionIds ?? []);
   $('editor-save').textContent = item ? 'Save changes' : 'Create ' + spec.singular;
@@ -340,8 +341,8 @@ function editorPayload({ page, item }) {
   if (!validate($('field-clientId'), !!clientId, 'Enter a client ID.') ||
       !validate($('field-redirectUris'), redirectUris.length > 0 && new Set(redirectUris).size === redirectUris.length &&
         redirectUris.every(url => httpsUrl(url)), 'Enter unique HTTPS callback URLs without fragments or credentials.') ||
-      !validate($('field-resource'), httpsUrl(resource, { audience: true }), 'Enter an HTTPS API audience without a query or fragment.')) return null;
-  return { name, ...(item ? {} : { clientId }), redirectUris, resource };
+      (!item && !validate($('field-resource'), httpsUrl(resource, { audience: true }), 'Enter an HTTPS API audience without a query or fragment.'))) return null;
+  return { name, redirectUris, ...(item ? {} : { clientId, resource }) };
 }
 
 async function saveEditor(event) {
